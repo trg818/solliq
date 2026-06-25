@@ -1,9 +1,9 @@
-
+#!/usr/bin/env python
 # coding: utf-8
 
 # ## solliq - Solidus and liquidus parameterizations for geomaterials
-# ####  Thomas Ruedas (Thomas dot Ruedas at dlr dot de) - solliq v.1.3, 14/10/2018
-# The solidi and liquidi of geomaterials are phase boundaries and depend on pressure $p$, temperature $T$, and composition. Solidi and liquidi of peridotite and basalt/eclogite (both anhydrous) as well as iron and iron-sulfur alloys are given here as parameterizations in the form $T(p)$, possibly with additional terms that account for compositional variations. $T$ is always given in K, $p$ in GPa.
+# ####  Thomas Ruedas (Thomas dot Ruedas at dlr dot de) - solliq v.1.4, 22/06/2026
+# The solidi and liquidi of geomaterials are phase boundaries and depend on pressure $p$, temperature $T$, and composition. Solidi and liquidi of peridotite and basalt/eclogite (both anhydrous) as well as iron and iron-rich iron-sulfur alloys are given here as parameterizations in the form $T(p)$, possibly with additional terms that account for compositional variations. $T$ is always given in K, $p$ in GPa.
 # 
 # #### Note on citation
 # Some of the parameterizations implemented here are published in the scientific literature:
@@ -422,17 +422,27 @@ def Tliq_Fe(p,mode):
 
 
 # #### <a id='FeS'></a>FeS
-# Melting point data for (stoichometric) FeS are much scarcer. The experimental data from Anderson & Ahrens (1996) and Boehler (1992) are supplemented by some points read from a phase diagram by Ono et al. (2008); additional data from a study by Williams & Jeanloz (1990) were not used, because they show strong scatter and are inconsistent with the other data. The available data suggest that in spite of the occurrence of several phase transitions, a single Simon-Glatzel-type function can be fitted over the entire pressure range up to 360 GPa:
+# Melting point data for (stoichometric) FeS are much scarcer, but there seems to be a similar split of the experimental data as for iron. On the one hand, the data from Boehler (1992), Anderson & Ahrens (1996), Pommier et al. (2018, for 35 wt.% S), and Edmund et al. (2024) indicate a relatively flat pressure gradient; a schematic phase diagram by Ono et al. (2008) seems to agree independently with this trend, but was not included. On the other hand, data from Sharp (1969), Ryzhenko & Kennedy (1973), Williams & Jeanloz (1990) and Morioka et al. (2026) point to a much steeper gradient; the Sharp (1969) and the Ryzhenko & Kennedy (1973) data are for pyrrhotite with 51.6-52 wt.% S. The available data and also the study by Ono et al. (2008) suggest that in spite of the occurrence of several phase transitions, a single Simon-Glatzel-type function can be fitted over the entire pressure range, which goes up to 360 GPa for the flat gradient and up to 111 GPa for the steep gradient:
 # \begin{equation}
-# T_\mathrm{m,FeS}=638.5613(p+13.2844)^{0.3216},
+# T_\mathrm{m,FeS}=
+# \begin{cases}
+# 569.6018(p+15.9226)^{0.3418},&\text{flat gradient}\\
+# 941.3197(p+4.6928)^{0.287},&\text{steep gradient}
+# \end{cases}
 # \end{equation}
-# whereby the zero-pressure melting point has been fixed at 1467 K.
+# whereby the zero-pressure melting point has been fixed at 1467 K in both cases.
 
 # In[ ]:
 
 
-def Tliq_FeS(p):
-    return 638.5613*(p+13.2844)**0.3216
+def Tliq_FeS(p,mode):
+    if mode == 'f':
+#       flat gradient
+        Tm=569.6018*(p+15.9226)**0.3418
+    else:
+#       steep gradient
+        Tm=941.3197*(p+4.6928)**0.2870
+    return Tm
 
 
 # #### <a id='eutectic'></a>Eutectic
@@ -501,7 +511,7 @@ def Tmalloy(p,X,mode):
         Tm=Tm-(Tm-Teut(p))*log(1-X)/log(1-Xeut(p))
     else:
 #       Fe-poor side of eutectic
-        Tm=Tliq_FeS(p)
+        Tm=Tliq_FeS(p,mode)
         Tm=Tm-(Tm-Teut(p))*log(0.5+X)/log(0.5+Xeut(p))
     return Tm
 
@@ -510,7 +520,7 @@ def Tmalloy(p,X,mode):
 # \begin{equation}
 # \bar{X}_\mathrm{S}=\left[1+\frac{u_\mathrm{S}}{u_\mathrm{Fe}}\left(\frac{1}{X_\mathrm{S}}-1\right)\right]^{-1},
 # \end{equation}
-# where $u_\mathrm{Fe}$ and $u_\mathrm{S}$ are the atomic masses of Fe and S, respectively. The atomic masses of elements here and elsewhere are taken from the IUPAC 2013 evaluation (Meija et al., 2016).
+# where $u_\mathrm{Fe}$ and $u_\mathrm{S}$ are the atomic masses of Fe and S, respectively. The atomic masses of elements here and elsewhere are taken from the IUPAC 2021 evaluation (Prohaska et al., 2021).
 
 # In[ ]:
 
@@ -527,8 +537,9 @@ def mol2mass(el,xel):
     else:
         raise NameError('Atomic mass for element '+el+' unavailable.')
 
-# atomic masses (IUPAC 2013)
-u={'O': 15.999e-3,'Na': 22.98976928e-3,'Mg': 24.305e-3,'S': 32.06e-3,   'K': 39.0983e-3,'Fe': 55.845e-3}
+# atomic masses (IUPAC 2021)
+u={'O': 15.999e-3,'Na': 22.98976928e-3,'Mg': 24.305e-3,'S': 32.06e-3,\
+   'K': 39.0983e-3,'Fe': 55.845e-3}
 
 
 # ### <a id='main'></a>Main program (user interface)
@@ -557,7 +568,8 @@ if mat == 1:
             'Navrotsky et al. (1989), Richet et al. (1993)': [2163.,2174.],
             'Ohtani & Kumazawa, 1981': [2373.,2458.,2458.,2503.,2518.],
             'Presnall & Walter, 1993': [2483.,2493.,2513.,2533.,2583.,2543.,2553.,2583.,2553.,2588.]}
-    mark_dat={'Davis & England (1964)': 'o','Navrotsky et al. (1989), Richet et al. (1993)': 'v',            'Ohtani & Kumazawa, 1981': '^','Presnall & Walter, 1993': '<'}
+    mark_dat={'Davis & England (1964)': 'o','Navrotsky et al. (1989), Richet et al. (1993)': 'v',\
+            'Ohtani & Kumazawa, 1981': '^','Presnall & Walter, 1993': '<'}
     for nm in pl_dat.keys():
         plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='''0.2''')
     pl_dat={}; Tl_dat={}; mark_dat={}
@@ -574,7 +586,9 @@ if mat == 1:
             'Ohtani et al. (1981)': [2069.,2126.,2256.,2273.,2343.,2348.,2407.],
             'Shen & Lazor (1995)': [2300.,2450.,2480.,2650.,2830.,2800.,3100.],
             'Zhang & Herzberg (1994)': [2253.,2253.,2283.,2343.,2323.,2383.,2573.,2653.,2773.]}
-    mark_dat={'Boyd & England (1962)': 'x','Irifune & Ohtani (1986)': 's',            'Kudo & Ito (1996)': '*','Ohtani et al. (1981)': '+',            'Shen & Lazor (1995)': 'D','Zhang & Herzberg (1994)': 'h'}
+    mark_dat={'Boyd & England (1962)': 'x','Irifune & Ohtani (1986)': 's',\
+            'Kudo & Ito (1996)': '*','Ohtani et al. (1981)': '+',\
+            'Shen & Lazor (1995)': 'D','Zhang & Herzberg (1994)': 'h'}
     for nm in pl_dat.keys():
         plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='''0.5''')
     pl_dat={}; Tl_dat={}; mark_dat={}
@@ -596,7 +610,8 @@ if mat == 1:
     Tl_crv=[Tliqpc(p) for p in p_crv]
     plt.plot(p_crv,Tl_crv,color='''0.8''',linestyle="-.",label="Periclase liquidus")
 #   lherzolite composition selection
-    compsys=int(input("Compositions: terrestrial (1), martian (2), CMAS (3), chondritic (4), other (5):\n"                       "Select composition: "))
+    compsys=int(input("Compositions: terrestrial (1), martian (2), CMAS (3), chondritic (4), other (5):\n" \
+                      "Select composition: "))
     if compsys == 1:
         title="Terrestrial peridotite"
 #       experimental data and parameterization: batch liquidus
@@ -620,7 +635,11 @@ if mat == 1:
                 'Takahashi & Scarfe (1985)': [2073.,2181.,2200.,2184.,2278.,2278.,2280.,2325.],
                 'Takahashi et al. (1993)': [2173.,2273.],
                 'Trønnes & Frost (2002)': [2613.]}
-        mark_dat={'Fiquet et al. (2010)': '<','Herzberg et al. (1990)': 'o',                'Ito & Takahashi (1987), upper mantle': 'v','Ito & Takahashi (1987), lower mantle': 'v',                'Ito & Kennedy (1967)': '*','Scarfe & Takahashi (1986)': '^',                'Takahashi (1986)': '+','Takahashi & Scarfe (1985)': 'x',                'Takahashi et al. (1993)': 's','Trønnes & Frost (2002)': 'H'}
+        mark_dat={'Fiquet et al. (2010)': '<','Herzberg et al. (1990)': 'o',\
+                'Ito & Takahashi (1987), upper mantle': 'v','Ito & Takahashi (1987), lower mantle': 'v',\
+                'Ito & Kennedy (1967)': '*','Scarfe & Takahashi (1986)': '^',\
+                'Takahashi (1986)': '+','Takahashi & Scarfe (1985)': 'x',\
+                'Takahashi et al. (1993)': 's','Trønnes & Frost (2002)': 'H'}
         for nm in pl_dat.keys():
             plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='red')
         p_crv=np.linspace(0.,170.,341)
@@ -639,7 +658,9 @@ if mat == 1:
                 'Trønnes & Frost (2002)': [2413.,2403.,2433.,2503.,2453.,2503.],
                 'Zerr et al. (1997,1998)': [2924.,2994.,3128.,2272.,2495.,2832.,3255.,2880.,3139.,3404.,3456.],
                 'Zhang & Herzberg (1994)': [2408.]}
-        mark_dat={'Fiquet et al. (2010)': 'o','Hirose & Fei (2002)': 's',                  'Ito & Takahashi (1987)': 'v','Trønnes & Frost (2002)': '^',                  'Zerr et al. (1997,1998)': 'x','Zhang & Herzberg (1994)': '+'}
+        mark_dat={'Fiquet et al. (2010)': 'o','Hirose & Fei (2002)': 's',\
+                  'Ito & Takahashi (1987)': 'v','Trønnes & Frost (2002)': '^',\
+                  'Zerr et al. (1997,1998)': 'x','Zhang & Herzberg (1994)': '+'}
         Ts_crv=[Tsol_Earth(p) for p in p_crv]
         Tl_crv=[Tliq_per(p) for p in p_crv]
         pTrange=[0.,175.,1350.,8000.]
@@ -654,7 +675,8 @@ if mat == 1:
                 'Collinet et al. (2015)': [1473.,1543.,1623.,1623.,1387.5,1387.5,1453.4,1453.4,1528.4,1528.4,1604.,1604.,1584.9,1584.9],
                 'Matsukage et al. (2013)': [1639.,1743.],
                 'Schmerr et al. (2001)': [1893.,1943.,2243.,2293.,2343.,2373.,2423.,2473.,2573.]}
-        mark_dat={'Bertka & Holloway (1994)': 'o','Collinet et al. (2015)': 'x',                'Matsukage et al. (2013)': '^','Schmerr et al. (2001)': 'v'}
+        mark_dat={'Bertka & Holloway (1994)': 'o','Collinet et al. (2015)': 'x',\
+                'Matsukage et al. (2013)': '^','Schmerr et al. (2001)': 'v'}
         p_crv=np.linspace(0.,25.,101)
         Tl_crv=[Tliq_per(p) for p in p_crv]
         Ts_crv=[Tsol_Mars(p) for p in p_crv]
@@ -668,7 +690,8 @@ if mat == 1:
         Ts_dat={'Asahara et al. (1998)': [2073.],
                 'Gudfinnsson & Presnall (1996)': [1768.,1798.,1823.,1848.,1868.,1878.,1883.,1888.],
                 'Herzberg et al. (1990)': [2243.,2328.,2393.,2333.,2458.]}
-        mark_dat={'Asahara et al. (1998)': 'o','Gudfinnsson & Presnall (1996)': 'v',                 'Herzberg et al. (1990)': '^'}
+        mark_dat={'Asahara et al. (1998)': 'o','Gudfinnsson & Presnall (1996)': 'v',\
+                 'Herzberg et al. (1990)': '^'}
         p_crv=np.linspace(0.,25.,101)
         Tl_crv=[Tliq_per(p) for p in p_crv]
         Ts_crv=[Tsol_CMAS(p) for p in p_crv]
@@ -752,7 +775,8 @@ elif mat == 2:
             'Navrotsky et al. (1989), Richet et al. (1993)': [2163.,2174.],
             'Ohtani & Kumazawa, 1981': [2373.,2458.,2458.,2503.,2518.],
             'Presnall & Walter, 1993': [2483.,2493.,2513.,2533.,2583.,2543.,2553.,2583.,2553.,2588.]}
-    mark_dat={'Davis & England (1964)': 'o','Navrotsky et al. (1989), Richet et al. (1993)': 'v',            'Ohtani & Kumazawa, 1981': '^','Presnall & Walter, 1993': '<'}
+    mark_dat={'Davis & England (1964)': 'o','Navrotsky et al. (1989), Richet et al. (1993)': 'v',\
+            'Ohtani & Kumazawa, 1981': '^','Presnall & Walter, 1993': '<'}
     for nm in pl_dat.keys():
         plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='''0.2''')
     pl_dat={}; Tl_dat={}; mark_dat={}
@@ -767,7 +791,8 @@ elif mat == 2:
             'Richet & Bottinga (1984)': [1665.],
             'Shen & Lazor (1995, di)': [2390.,2500.],
             'Yoder (1952)': [1664.5,1669.,1670.2,1670.2,1671.,1671.,1672.4,1671.5,1674.3,1674.7,1674.9,1676.5,1675.9,1677.6,1679.4,1679.,1679.7,1676.9,1678.2,1676.9,1677.4,1680.7,1681.3,1682.3,1685.2,1683.9,1683.9,1684.3,1687.6,1687.6,1692.4,1691.9,1692.5,1691.3,1691.3,1697.5,1697.9,1699.9,1706.9,1708.5,1707.3,1712.2,1718.,1718.4,1718.8,1722.5,1724.9,1729.4,1728.6,1730.3]}
-    mark_dat={'Boyd & England (1963)': 'x','Gasparik (1996)': '+',            'Richet & Bottinga (1984)': 's','Shen & Lazor (1995, di)': '*','Yoder (1952)': 'D'}
+    mark_dat={'Boyd & England (1963)': 'x','Gasparik (1996)': '+',\
+            'Richet & Bottinga (1984)': 's','Shen & Lazor (1995, di)': '*','Yoder (1952)': 'D'}
     for nm in pl_dat.keys():
         plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='''0.4''')
     pl_dat={}; Tl_dat={}; mark_dat={}
@@ -784,7 +809,9 @@ elif mat == 2:
             'Ohtani et al. (1981)': [2069.,2126.,2256.,2273.,2343.,2348.,2407.],
             'Shen & Lazor (1995, py)': [2300.,2450.,2480.,2650.,2830.,2800.,3100.],
             'Zhang & Herzberg (1994)': [2253.,2253.,2283.,2343.,2323.,2383.,2573.,2653.,2773.]}
-    mark_dat={'Boyd & England (1962)': 'h','Irifune & Ohtani (1986)': '1',            'Kudo & Ito (1996)': '2','Ohtani et al. (1981)': '>',            'Shen & Lazor (1995, py)': '*','Zhang & Herzberg (1994)': '3'}
+    mark_dat={'Boyd & England (1962)': 'h','Irifune & Ohtani (1986)': '1',\
+            'Kudo & Ito (1996)': '2','Ohtani et al. (1981)': '>',\
+            'Shen & Lazor (1995, py)': '*','Zhang & Herzberg (1994)': '3'}
     for nm in pl_dat.keys():
         plt.plot(pl_dat[nm],Tl_dat[nm],linestyle='None',marker=mark_dat[nm],color='''0.6''')
     pl_dat={}; Tl_dat={}; mark_dat={}
@@ -834,7 +861,9 @@ elif mat == 2:
             'Hirose & Fei (2002)': [2423.,2673.,2703.,2703.],
             'Pradhan et al. (2015)': [2940.,3170.,3420.,3550.,3670.,3770.,3927.],
             'Yasuda et al. (1994)': [1523.,1573.,1698.,1573.,1773.,1823.,1923.,1973.,2023.,2073.,2123.,2223.,2273.,2273.,2373.,2373.]}
-    mark_dat={'Andrault et al. (2014)': '3','Hirose et al. (1999)': '+',            'Hirose & Fei (2002)': 'o','Pradhan et al. (2015)': 's',            'Yasuda et al. (1994)': 'x'}
+    mark_dat={'Andrault et al. (2014)': '3','Hirose et al. (1999)': '+',\
+            'Hirose & Fei (2002)': 'o','Pradhan et al. (2015)': 's',\
+            'Yasuda et al. (1994)': 'x'}
     for nm in ps_dat.keys():
         plt.plot(ps_dat[nm],Ts_dat[nm],linestyle='None',marker=mark_dat[nm],color='blue')
     Ts_crv=[Tsol_bas(p) for p in p_crv]
@@ -900,7 +929,19 @@ elif mat == 3:
                'Anzellini et al. (2013), hcp': [3521.,3615.,3842.,3846.,3892.,4069.,3791.,3841.,3911.,4064.,4119.,3961.,4097.,4024.,4269.,4095.,4114.,4175.,4087.,4269.,4463.,4612.,4669.,4923.],
                'Aquilanti et al. (2015), hcp': [2755.,2835.,3010.,3090.],
                'Boehler & Ross (2015)': [2792.,2871.,2933.,3043.]}
-    mark_dat_Fe={'Strong et al. (1973), delta': 'v','Liu & Bassett (1975), delta': 'd','Swartzendruber (1982)': 'p',                 'Strong et al. (1973), fcc': 'v','Liu & Bassett (1975), fcc': 'd',                 'Williams et al. (1987)': 'x','Ringwood & Hibberson (1990)': 'p',                 'Boehler (1993), fcc': '2','Jephcoat & Besedin (1996)': 'H','Shen et al. (1998), fcc': '<',                 'Ahrens et al. (2002)': '^','Shen et al. (2004)': '<','Boehler et al. (2008), fcc': '>',                 'Buono & Walker (2011)': 'p','Jackson et al. (2013)': 's',                 'Anzellini et al. (2013), fcc': '.','Aquilanti et al. (2015), fcc': '+',                 'Zhang et al. (2016)': 'H',                 'Shen et al. (1998), hcp': '<','Boehler (1993), hcp': '2',                 'Ma et al. (2004)': '*','Nguyen & Holmes (2004)': 'p',                 'Boehler et al. (2008), hcp': '>','Tateno et al. (2010)': 'D',                 'Murphy et al. (2011)': 'o','Anzellini et al. (2013), hcp': '.',                 'Boehler & Ross (2015)': 'h','Aquilanti et al. (2015), hcp': '+'}
+    mark_dat_Fe={'Strong et al. (1973), delta': 'v','Liu & Bassett (1975), delta': 'd','Swartzendruber (1982)': 'p',\
+                 'Strong et al. (1973), fcc': 'v','Liu & Bassett (1975), fcc': 'd',\
+                 'Williams et al. (1987)': 'x','Ringwood & Hibberson (1990)': 'p',\
+                 'Boehler (1993), fcc': '2','Jephcoat & Besedin (1996)': 'H','Shen et al. (1998), fcc': '<',\
+                 'Ahrens et al. (2002)': '^','Shen et al. (2004)': '<','Boehler et al. (2008), fcc': '>',\
+                 'Buono & Walker (2011)': 'p','Jackson et al. (2013)': 's',\
+                 'Anzellini et al. (2013), fcc': '.','Aquilanti et al. (2015), fcc': '+',\
+                 'Zhang et al. (2016)': 'H',\
+                 'Shen et al. (1998), hcp': '<','Boehler (1993), hcp': '2',\
+                 'Ma et al. (2004)': '*','Nguyen & Holmes (2004)': 'p',\
+                 'Boehler et al. (2008), hcp': '>','Tateno et al. (2010)': 'D',\
+                 'Murphy et al. (2011)': 'o','Anzellini et al. (2013), hcp': '.',\
+                 'Boehler & Ross (2015)': 'h','Aquilanti et al. (2015), hcp': '+'}
     for nm in pl_dat_Fe.keys():
         plt.plot(pl_dat_Fe[nm],Tl_dat_Fe[nm],linestyle='None',marker=mark_dat_Fe[nm],color='red')
 #   parameterization
@@ -926,18 +967,31 @@ elif mat == 3:
         pl_dat_FeS={'STP': [0.],
                     'Anderson & Ahrens (1996)': [136.,330.,360.],
                     'Boehler (1992)': [6.4,10.8,11.7,22.1,31.1,43.0],
-                    'Ono et al. (2008)': [43.,53.,64.,77.,95.,121.,154.,175.,223.,253.]}
+                    'Edmund et al. (2024)': [33.2,32.7,32.8,40.3,41.1,40.9,43.3,43.4,51.1,52.],
+                    'Morioka et al. (2026)': [15.1,15.3,13.5,13.4,19.3,20.8,20.8,20.9,21.1,24.,24.2,28.8,29.,29.1,33.5,33.6,33.7,33.8,36.6,36.5,36.7,34.4,34.5,34.6],
+                    'Pommier et al. (2018)': [14.,20.],
+                    'Ryzhenko & Kennedy (1973)': [1.84,1.96,2.24,2.8,3.12,3.16,3.49,3.5,3.7,3.77],
+                    'Sharp (1969)': [3.57,4.06,4.76,5.23,6.44],
+                    'Williams & Jeanloz (1990)': [2.5,2.9,13.,14.,15.,26.,29.,29.,37.,37.,46.,48.,52.,52.,56.,71.,72.,87.,88.,94.,98.,99.,99.,102.,107.,111.]}
         Tl_dat_FeS={'STP': [1467.],
                     'Anderson & Ahrens (1996)': [3240.,4210.,4310.],
                     'Boehler (1992)': [1702.,1787.,1802.,2067.,2182.,2348.],
-                    'Ono et al. (2008)': [2406.,2483.,2594.,2710.,2839.,3004.,3191.,3325.,3697.,3953.]}
+                    'Edmund et al. (2024)': [2319.,2117.,2201.,2035.,2505.,2421.,2219.,2265.,2217.,2217.],
+                    'Morioka et al. (2026)': [2130.,2200.,2210.,2290.,2195.,2310.,2335.,2350.,2430.,2475.,2550.,2490.,2565.,2600.,2420.,2480.,2555.,2630.,2800.,2655.,2820.,2430.,2520.,2635.],
+                    'Pommier et al. (2018)': [1673.,1873.],
+                    'Ryzhenko & Kennedy (1973)': [1609.,1600.,1626.,1676.,1692.,1684.,1715.,1728.,1733.,1737.],
+                    'Sharp (1969)': [1602.,1764.,1714.,1869.,1869.],
+                    'Williams & Jeanloz (1990)': [1790.,1600.,2090.,2060.,2240.,2780.,2760.,2630.,2590.,3250.,3190.,2775.,3400.,2980.,3190.,3725.,3350.,3510.,3275.,3690.,3250.,3375.,3950.,3625.,3300.,3490.]}
         mark_dat_FeS={'STP': 's','Anderson & Ahrens (1996)': 'x','Boehler (1992)': 'o',
-                    'Ono et al. (2008)': '+'}
+                    'Edmund et al. (2024)': '+','Morioka et al. (2026)': 'v','Pommier et al. (2018)': 'x',
+                     'Ryzhenko & Kennedy (1973)': 'd','Sharp (1969)': 'p','Williams & Jeanloz (1990)': '^'}
         for nm in pl_dat_FeS.keys():
             plt.plot(pl_dat_FeS[nm],Tl_dat_FeS[nm],linestyle='None',marker=mark_dat_FeS[nm],color='blue')
 #       parameterization
-        Tl_crv=[Tliq_FeS(p) for p in p_crv]
-        plt.plot(p_crv,Tl_crv,'b-',label="FeS")
+        Tl_crv=[Tliq_FeS(p,'f') for p in p_crv]
+        plt.plot(p_crv,Tl_crv,'b-',label="FeS, flat gradient")
+        Tl_crv=[Tliq_FeS(p,'s') for p in p_crv]
+        plt.plot(p_crv,Tl_crv,'b--',label="FeS, steep gradient")
 #       eutectic temperature experimental data
         pl_dat_eut={'Boehler (1996)': [5.],
                     'Brett & Bell (1969)': [3.],
@@ -969,7 +1023,9 @@ elif mat == 3:
                     'Ryzhenko & Kennedy (1973)': [1260.,1262.,1260.,1283.,1264.,1273.,1262.,1266.,1279.,1285.,1284.,1282.,1276.,1292.,1292.,1283.,1283.,1287.,1291.,1288.,1292.,1275.,1292.,1293.,1293.,1293.,1291.,1295.,1288.,1287.,1287.,1284.,1284.,1278.,1265.,1269.,1269.,1274.,1288.,1289.,1292.,1290.,1290.,1290.,1290.,1285.,1285.,1291.,1291.,1293.,1289.,1287.,1279.,1276.,1275.,1272.,1281.,1286.,1277.,1273.,1274.,1274.,1284.,1292.,1292.,1301.,1292.,1296.,1302.,1302.,1299.,1297.,1304.,1291.,1292.,1289.,1286.,1299.,1294.,1281.,1281.,1283.,1274.,1283.,1285.,1283.,1284.,1285.,1286.,1286.],
                     'Stewart et al. (2007)': [1312.,1508.],
                     'Usselman (1975)': [1265.,1267.,1278.]}
-        mark_dat_eut={'Boehler (1996)': 'p','Brett & Bell (1969)': 'p','Buono & Walker (2011)': 'p',                    'Campbell et al. (2007)': 'd','Chen et al. (2008)': 'h',                    'Chudinovskikh & Boehler (2007)': 'o','Fei et al. (1997, 2000)': '+',
+        mark_dat_eut={'Boehler (1996)': 'p','Brett & Bell (1969)': 'p','Buono & Walker (2011)': 'p',\
+                    'Campbell et al. (2007)': 'd','Chen et al. (2008)': 'h',\
+                    'Chudinovskikh & Boehler (2007)': 'o','Fei et al. (1997, 2000)': '+',
                     'Kamada et al. (2010)': 'p','Li et al. (2001)': 'p',\
                     'Morard et al. (2007)': 'x','Morard et al. (2008)': 'x',\
                     'Mori et al. (2017)': 's','Ryzhenko & Kennedy (1973)': '2',
@@ -981,9 +1037,9 @@ elif mat == 3:
         plt.plot(p_crv,Tl_crv,'c-',label="Eutectic")
         if xS < 0.5:
             Tl_crv=[Tmalloy(p,xS,'f') for p in p_crv]
-            plt.plot(p_crv,Tl_crv,'k-',label="Alloy, flat Fe liq.")
+            plt.plot(p_crv,Tl_crv,'k-',label="Alloy, flat liq.")
             Tl_crv=[Tmalloy(p,xS,'s') for p in p_crv]
-            plt.plot(p_crv,Tl_crv,'k--',label="Alloy, steep Fe liq.")
+            plt.plot(p_crv,Tl_crv,'k--',label="Alloy, steep liq.")
         pTrange=[0.,400.,1000.,6000.]
     else:
         pTrange=[0.,400.,1500.,6000.]
@@ -992,7 +1048,7 @@ else:
 # finish p-T plot
 plt.axis(pTrange)
 plt.xlabel('$p$ (GPa)')
-plt.ylabel('$T_\mathrm{s,l}$ (K)')
+plt.ylabel('$T_\\mathrm{s,l}$ (K)')
 plt.legend()
 plt.title(title)
 plt.show()
@@ -1029,12 +1085,17 @@ if mat == 3 and xS > 0 and xS < 0.5:
     plt.plot(p_crv,Xe_crv,'c-')
     pXrange=[0.,400.,5.,40.]
     plt.axis(pXrange)
-    plt.ylabel('$X_\mathrm{e,S}$ (mol%)')
+    plt.ylabel('$X_\\mathrm{e,S}$ (mol%)')
     plt.title('Eutectic composition for Fe-FeS')
     plt.show()
 
 
 # #### <a id='hist'></a>Version history
+# - v.1.4 (22/06/2026):
+#     - Complete refit of the FeS melting curve. As previously with iron, two separate curves, one with a flat and one with a steep pressure gradient, are implemented, reflecting diverging trends in the literature. Experimental data from Edmund et al. (2024), Morioka et al. (2026), Pommier et al. (2018), Ryzhenko & Kennedy (1973), Sharp (1969), and Williams & Jeanloz (1990) were newly included.
+#     - As a consequence, the Fe-S alloy melting curves are now calculated with either both flat-gradient or both steep-gradient datasets.
+#     - Adjusted LaTeX formatting of axis labels to avoid warning message in more recent Python versions.
+#     - Updated reference for atomic weights. This is merely formal, as the atomic weights used here have not changed since the previous versions, where an earlier IUPAC standard had been used.
 # - v.1.3 (14/10/2018):
 #     - Removed jump between transition zone and lower mantle assemblages in terrestrial peridotite by refitting data with a continuity constraint at 23.5 GPa. The data point from Ito & Katsura (1992) and some data points from Hirose & Fei (2002), Trønnes & Frost (2002) and Zerr et al. (1998) at $p$ below 22.5 GPa that had been used in previous versions were excluded now.
 #     - As a consequence of the new terrestrial lower-mantle solidus, the shift applied to for the CMAS assemblage has been increased to about 139 K, ensuring continuity here as well.
@@ -1079,6 +1140,7 @@ if mat == 3 and xS > 0 and xS < 0.5:
 # - Chudinovskikh, L.; Boehler, R. (2007): Eutectic melting in the system Fe-S to 44 GPa. Earth Planet. Sci. Lett. 257(1-2), 97-103, [doi:10.1016/j.epsl.2007.02.024](http://dx.doi.org/10.1016/j.epsl.2007.02.024)
 # - Collinet, M.; Médard, E.; Charlier, B.; Vander Auwera, J.; Grove, T. L. (2015): Melting of the primitive martian mantle at 0.5-2.2 GPa and the origin of basalts and alkaline rocks on Mars. Earth Planet. Sci. Lett. 427, 83-94, [doi:10.1016/j.epsl.2015.06.056](http://dx.doi.org/10.1016/j.epsl.2015.06.056)
 # - Davis, B. T. C.; England, J. L. (1964): The melting of forsterite up to 50 kilobars. J. Geophys. Res. 69(6), 1113-1116, [doi:10.1029/JZ069i006p01113](http://dx.doi.org/10.1029/JZ069i006p01113)
+# - Edmund, E.; Bi, T.; Geballe, Z. M.; Brugman, K.; Lin, J.-F.; Chariton, S.; Prakapenka, V. B.; Minár, J.; Cohen, R. E.; Goncharov, A. F. (2024): Structure and transport properties of FeS at planetary core conditions. Earth Planet. Sci. Lett. 646, 118959, [doi:10.1016/j.epsl.2024.118959](https://dx.doi.org/10.1016/j.epsl.2024.118959)
 # - Fei, Y.; Bertka, C. M.; Finger, L. W. (1997): High-pressure iron-sulfur compound, Fe<sub>3</sub>S<sub>2</sub>, and melting relations in the Fe-FeS system. Science 275, 1621-1623, [doi:10.1126/science.275.5306.1621](http://dx.doi.org/10.1126/science.275.5306.1621)
 # - Fei, Y.; Li, J.; Bertka, C. M.; Rewitt, C. T. (2000): [Structure type and bulk modulus of Fe<sub>3</sub>S, a new iron-sulfur compound](http://www.minsocam.org/ProcessIP.lasso?year=2000&filename=Fei_p1830-1833_00.pdf). Amer. Mineral. 85, 1830-1833
 # - Fiquet, G.; Auzende, A. L.; Siebert, J.; Corgne, A.; Bureau, H.; Ozawa, H.; Garbarino, G. (2010): Melting of peridotite to 140 gigapascals. Science 329(5998), 1516-1518, [doi:10.1126/science.1192448](http://dx.doi.org/10.1126/science.1192448)
@@ -1109,11 +1171,11 @@ if mat == 3 and xS > 0 and xS < 0.5:
 # - Liu, X.; O'Neill, H. St. C. (2004): Partial melting of spinel lherzolite in the system CaO-MgO-Al<sub>2</sub>O<sub>3</sub>-SiO<sub>2</sub>±K<sub>2</sub>O at 1.1 GPa. J. Petrol. 45(7), 1339-1368 [doi:10.1093/petrology/egh021](http://dx.doi.org/10.1093/petrology/egh021)
 # - Ma, Y.; Somayazulu, M.; Shen, G.; Mao, H.-k.; Shu, J.; Hemley, R. J. (2004): In situ X-ray diffraction studies of iron to Earth-core conditions. Phys. Earth Planet. Inter. 143-144, 455-467, [doi:10.1016/j.pepi.2003.06.005](http://dx.doi.org/10.1016/j.pepi.2003.06.005)
 # - Matsukage, K. N.; Nagayo, Y.; Whitaker, M. L.; Takahashi, E.; Kawasaki, T. (2013): Melting of the Martian mantle from 1.0 to 4.5 GPa. J. Miner. Petr. Sci. 108(4), 201-214, [doi:10.2465/jmps.120820](http://dx.doi.org/10.2465/jmps.120820)
-# - Meija, J.; Coplen, T. B.; Berglund, M.; Brand, W. A.; De Bièvre, P.; Gröning, M.; Holden, N. E.; Irrgeher, J.; Loss, R. D.; Walczyk, T.; Prohaska, T. (2016): Atomic weights of the elements 2013 (IUPAC Technical Report). Pure Appl. Chem. 88(3), 265-291, [doi:10.1515/pac-2015-0305](http://dx.doi.org/10.1515/pac-2015-0305)
 # - Milholland, C. S.; Presnall, D. C. (1998): Liquidus phase relations in the CaO-MgO-Al<sub>2</sub>O<sub>3</sub>-SiO<sub>2</sub> system at 3.0 GPa: the aluminous pyroxene thermal divide and high-pressure fractionation of picritic and komatiitic magmas. J. Petrol. 39(1), 3-27, [doi:10.1093/petroj/39.1.3](http://dx.doi.org/10.1093/petroj/39.1.3)
 # - Morard, G.; Sanloup, C.; Fiquet, G.; Mezouar, M.; Rey, N.; Poloni, R.; Beck, P. (2007): Structure of eutectic Fe-FeS melts to pressures up to 17 GPa: Implications for planetary cores. Earth Planet. Sci. Lett. 263(1-2), 128-139, [doi:10.1016/j.epsl.2007.09.009](http://dx.doi.org/10.1016/j.epsl.2007.09.009)
 # - Morard, G.; Andrault, D.; Guignot, N.; Sanloup, C.; Mezouar, M.; Petitgirard, S.; Fiquet, G. (2008): *In situ* determination of Fe-Fe<sub>3</sub>S phase diagram and liquid structural properties up to 65 GPa. Earth Planet. Sci. Lett. 272(3-4), 620-626, [doi:10.1016/j.epsl.2008.05.028](http://dx.doi.org/10.1016/j.epsl.2008.05.028)
 # - Mori, Y.; Ozawa, H.; Hirose, K.; Sinmyo, R.; Tateno, S.; Morard, G.; Ohishi, Y. (2017): Melting experiments on Fe-Fe<sub>3</sub>S system to 254 GPa. Earth Planet. Sci. Lett. 464, 135-141, [doi:10.1016/j.epsl.2017.02.021](http://dx.doi.org/10.1016/j.epsl.2017.02.021)
+# - Morioka, K.; Terasaki, H.; Kawaguchi, S. I.; Kurosaka, K.; Sakurai, M.; Kondo, T.; Yoneda, A.; Urakawa, S. (2026): Melting curve of FeS under Martian core conditions. Phys. Earth Planet. Inter. 376, 107568, [doi:10.1016/j.pepi.2026.107568](https://dx.doi.org/10.1016/j.pepi.2026.107568)
 # - Murphy, C. A.; Jackson, J. M.; Sturhahn, W.; Chen, B. (2011): Melting and thermal pressure of hcp-Fe from the phonon density of states. Phys. Earth Planet. Inter. 188(1-2), 114-120, [doi:10.1016/j.pepi.2011.07.001](http://dx.doi.org/10.1016/j.pepi.2011.07.001)
 # - Navrotsky, A.; Ziegler, D.; Oestrike, R.; Manar, P. (1989): Calorimetry of silicate melts at 1773 K: Measurement of enthalpies of fusion and of mixing in the systems diopside-anorthite-albite and anorthite-forsterite. Contrib. Mineral. Petrol. 101, 122-130, [doi:10.1007/BF00387206](http://dx.doi.org/10.1007/BF00387206)
 # - Nguyen, J. H.; Holmes, N. C. (2004): Melting of iron at the physical conditions of the Earth's core. Nature 427, 339-342, [doi:10.1038/nature02248](http://dx.doi.org/10.1038/nature02248)
@@ -1124,9 +1186,11 @@ if mat == 3 and xS > 0 and xS < 0.5:
 # - Ohtani, E.; Sawamoto, H. (1987): Melting experiment on a model chondritic mantle composition at 25 GPa. Geophys. Res. Lett. 14(7), 733-736, [doi:10.1029/GL014i007p00733](http://dx.doi.org/10.1029/GL014i007p00733)
 # - Ono, S.; Oganov, A. R.; Brodholt, J. P.; Vočadlo, L.; Wood, I. G.; Lyakhov, A.; Glass, C. W.; Côté, A. S.; Price, G. D. (2008): High-pressure phase transformations of FeS: Novel phases at conditions of planetary cores. Earth Planet. Sci. Lett. 272(1-2), 481-487, [doi:10.1016/j.epsl.2008.05.017](http://dx.doi.org/10.1016/j.epsl.2008.05.017)
 # - Palme, H.; O'Neill, H. St. C. (2014): Cosmochemical estimates of mantle composition. In: The Mantle and Core, ed. by Carlson, R. W., vol. 3 in Treatise on Geochemistry, Elsevier, pp. 1-39, [doi:10.1016/B978-0-08-095975-7.00201-1](http://dx.doi.org/10.1016/B978-0-08-095975-7.00201-1)
+# - Pommier, A.; Laurenz, V.; Davies, C. J.; Frost, D. J. (2018): Melting phase relations in the Fe-S and Fe-S-O systems at core conditions in small terrestrial bodies. Icarus 306(5), 150-162, [doi:10.1016/j.icarus.2018.01.021](https://dx.doi.org/10.1016/j.icarus.2018.01.021)
 # - Pradhan, G. K.; Fiquet, G.; Siebert, J.; Auzende, A.-L.; Morard, G.; Antonangeli, D.; Garbarino, G. (2015): Melting of MORB at core-mantle boundary. Earth Planet. Sci. Lett. 431, 247-255, [doi:10.1016/j.epsl.2015.09.034](http://dx.doi.org/10.1016/j.epsl.2015.09.034)
 # - Presnall, D. C.; Dixon, J. R.; O'Donnell, T. H.; Dixon, S. A. (1979): Generation of mid-ocean ridge tholeiites. J. Petrol. 20(1), 3-35, [doi:10.1093/petrology/20.1.3](http://dx.doi.org/10.1093/petrology/20.1.3)
 # - Presnall, D. C.; Walter, M. J. (1993): Melting of forsterite, Mg<sub>2</sub>SiO<sub>4</sub>, from 9.7 to 16.5 GPa. J. Geophys. Res. 98(B11), 19777-19783, [doi:10.1029/93JB01007](http://dx.doi.org/10.1029/93JB01007)
+# - Prohaska, T.; Irrgeher, J.; Benefield, J.; Böhlke, J. K.; Chesson, L. A.; Coplen, T. B.; Ding, T.; Dunn, P. J. H.; Gröning, M.; Holden, N. E.; Meijer, H. A. J.; Moossen, H.; Possolo, A.; Takahashi, Y.; Vogl, J.; Walczyk, T.; Wang, J.; Wieser, M. E.; Yoneda, S.; Zhu, X.-K.; Meija, J. (2022): Standard atomic weights of the elements 2021 (IUPAC Technical Report). Pure Appl. Chem. 94(5), 573-600, [doi:10.1515/pac-2019-0603](https://dx.doi.org/10.1515/pac-2019-0603)
 # - Richet, P.; Bottinga, Y. (1984): Anorthite, andesine, wollastonite, diopside, cordierite and pyrope: thermodynamics of melting, glass transitions, and properties of the amorphous phases. Earth Planet. Sci. Lett. 67(3), 415-432, [doi:10.1016/0012-821X(84)90179-1](http://dx.doi.org/10.1016/0012-821X(84)90179-1)
 # - Richet, P.; Leclerc, F.; Benoist, L. (1993): Melting of forsterite and spinel, with implications for the glass transition of Mg<sub>2</sub>SiO<sub>4</sub> liquid. Geophys. Res. Lett. 20(16), 1675-1678, [doi:10.1029/93GL01836](http://dx.doi.org/10.1029/93GL01836)
 # - Ringwood, A. E.; Hibberson, W. (1990): The system Fe-FeO revisited. Phys. Chem. Min. 17(4), 313-319, [doi:10.1007/BF00200126](http://dx.doi.org/10.1007/BF00200126)
@@ -1136,6 +1200,7 @@ if mat == 3 and xS > 0 and xS < 0.5:
 # - Ryzhenko, B.; Kennedy, G. C. (1973): The effect of pressure on the eutectic in the system Fe-FeS. Am. J. Sci. 273(9), 803-810, [doi:10.2475/ajs.273.9.803](http://dx.doi.org/10.2475/ajs.273.9.803)
 # - Scarfe, C. M.; Takahashi, E. (1986): Melting of garnet peridotite to 13 GPa and the early history of the upper mantle. Nature 322, 354-356, [doi:10.1038/322354a0](http://dx.doi.org/10.1038/322354a0)
 # - Schmerr, N. C.; Fei, Y.; Bertka, C. (2001): Extending the solidus for a model iron-rich martian mantle composition to 25 GPa. Lunar Planet. Sci. XXXII, [Abstract 1157](https://www.lpi.usra.edu/meetings/lpsc2001/pdf/1157.pdf)
+# - Sharp, W. E. (1969): Melting curves of sphalerite, galena, and pyrrhotite and the decomposition curve of pyrite between 30 and 65 kilobars. J. Geophys. Res. 74(6), 1645-1652, [doi:10.1029/JB074i006p01645](https://dx.doi.org/10.1029/JB074i006p01645)
 # - Shen, G.; Lazor, P. (1995): Measurement of melting temperatures of some minerals under lower mantle pressures. J. Geophys. Res. 100(B9), 17699-17713, [doi:10.1029/95JB01864](http://dx.doi.org/10.1029/95JB01864)
 # - Shen, G.; Mao, H.-k.; Hemley, R. J.; Duffy, T. S.; Rivers, M. L. (1998): Melting and crystal structure of iron at high pressures and temperatures. Geophys. Res. Lett. 25(3), 373-376, [doi:10.1029/97GL03776](http://dx.doi.org/10.1029/97GL03776)
 # - Shen, G. Y.; Prakapenka, V. B.; River, M. L.; Sutton, S. R. (2004): Structure of liquid iron at pressures up to 58 GPa. Phys. Rev. Lett. 92(6), 185701, [doi:10.1103/PhysRevLett.92.185701](http://dx.doi.org/10.1103/PhysRevLett.92.185701)
@@ -1154,6 +1219,7 @@ if mat == 3 and xS > 0 and xS < 0.5:
 # - Usselman, T. M. (1975): Experimental approach to the state of the core: part 1: the liquidus relations of the Fe-rich portion of the Fe-Ni-S system from 30 to 100 kbars. Am. J. Sci. 275(3), 278-290, [doi:10.2475/ajs.275.3.278](http://dx.doi.org/10.2475/ajs.275.3.278)
 # - Wang, W.; Takahashi, E. (2000): Subsolidus and melting experiments of K-doped peridotite KLB-1 to 27 GPa: Its geophysical and geochemical implications. J. Geophys. Res. 105(B2), 2855-2868, [doi:10.1029/1999JB900366](http://dx.doi.org/10.1029/1999JB900366)
 # - Williams, Q.; Jeanloz, R.; Bass, J.; Svendsen, B.; Ahrens, T. J. (1987): The melting curve of iron to 250 gigapascals: A constraint on the temperature at Earth's center. Science 236, 181-182, [doi:10.1126/science.236.4798.181](http://dx.doi.org/10.1126/science.236.4798.181)
+# - Williams, Q.; Jeanloz, R. (1990): Melting relations in the iron-sulfur system at ultra-high pressures: Implications for the thermal state of the Earth. J. Geophys. Res. 95(B12), 19299-19310, [doi:10.1029/JB095iB12p19299](https://dx.doi.org/10.1029/JB095iB12p19299)
 # - Yasuda, A.; Fujii, T.; Kurita, K. (1994): Melting phase relations of an anhydrous mid-ocean ridge basalt from 3 to 20 GPa: Implications for the behaviour of subducted oceanic crust in the mantle. J. Geophys. Res. 99(B5), 9401-9414, [doi:10.1029/93JB03205](http://dx.doi.org/10.1029/93JB03205)
 # - Yoder, Jr., H. S. (1952): Change of melting point of diopside with pressure. J. Geol. 60(4), 364-374, [doi:10.1086/625984](http://dx.doi.org/10.1086/625984)
 # - Zerr, A.; Boehler, R. (1993): Melting of (Mg,Fe)SiO<sub>3</sub>-perovskite to 625 kilobars: Indication of high melting temperature in the lower mantle. Science 262, 553-555, [doi:10.1126/science.262.5133.553](http://dx.doi.org/10.1126/science.262.5133.553)
